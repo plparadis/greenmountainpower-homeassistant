@@ -64,9 +64,7 @@ async def _async_validate(
         # The account status endpoint now returns fields that greenmountainpower
         # 0.0.6 cannot parse, so check access with a small usage request.
         now = dt_util.utcnow()
-        await client.async_get_usage(
-            UsagePrecision.DAILY, now - timedelta(days=2), now
-        )
+        await client.async_get_usage(UsagePrecision.DAILY, now - timedelta(days=2), now)
     except GmpAuthError:
         return {"base": "invalid_auth"}
     except (
