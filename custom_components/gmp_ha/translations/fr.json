@@ -10,25 +10,42 @@
           "password": "Mot de passe",
           "price_per_kwh": "Prix par kWh (USD)",
           "backfill_days": "Jours d'historique"
+        },
+        "data_description": {
+          "price_per_kwh": "Sert à la statistique de coût et aux capteurs de facture. Laissez 0 pour ne pas calculer le coût.",
+          "backfill_days": "Nombre de jours d'historique horaire importés dans les statistiques du tableau de bord Énergie. Une valeur plus élevée importe une seule fois les jours plus anciens."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Se reconnecter",
+        "description": "Green Mountain Power a refusé les identifiants enregistrés pour le compte {account_number}. Saisissez-les de nouveau.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
         }
       }
     },
     "error": {
-      "invalid_auth": "Nom d'utilisateur ou mot de passe incorrect.",
+      "invalid_auth": "Échec de la connexion. Vérifiez le nom d'utilisateur, le mot de passe et le numéro de compte.",
       "cannot_connect": "Impossible de se connecter à Green Mountain Power.",
       "unknown": "Erreur inattendue"
     },
     "abort": {
-      "single_instance_allowed": "Une seule instance est autorisée."
+      "already_configured": "Ce compte est déjà configuré.",
+      "reauth_successful": "Identifiants mis à jour."
     }
   },
   "options": {
     "step": {
-      "user": {
+      "init": {
         "title": "Options GMP HA",
         "data": {
           "price_per_kwh": "Prix par kWh (USD)",
           "backfill_days": "Jours d'historique"
+        },
+        "data_description": {
+          "price_per_kwh": "Sert à la statistique de coût et aux capteurs de facture. Laissez 0 pour ne pas calculer le coût.",
+          "backfill_days": "Nombre de jours d'historique horaire importés dans les statistiques du tableau de bord Énergie. Une valeur plus élevée importe une seule fois les jours plus anciens."
         }
       }
     }

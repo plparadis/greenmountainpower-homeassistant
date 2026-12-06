@@ -10,25 +10,42 @@
           "password": "Passord",
           "price_per_kwh": "Pris per kWh (USD)",
           "backfill_days": "Antall dager med historikk"
+        },
+        "data_description": {
+          "price_per_kwh": "Brukes til kostnadsstatistikken og regningssensorene. La stå på 0 for å hoppe over kostnad.",
+          "backfill_days": "Antall dager med timehistorikk som importeres til statistikken i energipanelet. En høyere verdi importerer de eldre dagene én gang."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Logg inn på nytt",
+        "description": "Green Mountain Power avviste den lagrede innloggingen for konto {account_number}. Oppgi den på nytt.",
+        "data": {
+          "username": "Brukernavn",
+          "password": "Passord"
         }
       }
     },
     "error": {
-      "invalid_auth": "Brukernavn eller passord er feil.",
+      "invalid_auth": "Innloggingen mislyktes. Sjekk brukernavn, passord og kontonummer.",
       "cannot_connect": "Kan ikke koble til Green Mountain Power.",
       "unknown": "Uventet feil"
     },
     "abort": {
-      "single_instance_allowed": "Kun én instans er tillatt."
+      "already_configured": "Denne kontoen er allerede konfigurert.",
+      "reauth_successful": "Innloggingen er oppdatert."
     }
   },
   "options": {
     "step": {
-      "user": {
+      "init": {
         "title": "GMP HA-alternativer",
         "data": {
           "price_per_kwh": "Pris per kWh (USD)",
           "backfill_days": "Antall dager med historikk"
+        },
+        "data_description": {
+          "price_per_kwh": "Brukes til kostnadsstatistikken og regningssensorene. La stå på 0 for å hoppe over kostnad.",
+          "backfill_days": "Antall dager med timehistorikk som importeres til statistikken i energipanelet. En høyere verdi importerer de eldre dagene én gang."
         }
       }
     }

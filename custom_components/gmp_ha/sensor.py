@@ -12,7 +12,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
 from .entity import GmpHaEntity
 
 
@@ -23,7 +22,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up GMP HA sensors based on a config entry."""
 
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     async_add_entities(
         [
@@ -46,12 +45,19 @@ async def async_setup_entry(
 
 
 class GmpGridEnergySensor(GmpHaEntity, SensorEntity):
-    """Total energy used from the grid."""
+    """Cumulative energy from the imported GMP statistics.
+
+    It survives restarts; the Energy dashboard should use the external
+    statistic instead, which puts each hour at the right time.
+    """
 
     _attr_translation_key = "grid_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _unrecorded_attributes = frozenset(
+        {"missing_hours", "missing_hours_window_start", "missing_hours_window_end"}
+    )
 
     def __init__(self, coordinator, entry_id: str) -> None:
         super().__init__(coordinator, entry_id, unique_suffix="grid_energy")
@@ -75,11 +81,11 @@ class GmpGridEnergySensor(GmpHaEntity, SensorEntity):
 
 
 class GmpDailyEnergySensor(GmpHaEntity, SensorEntity):
-    """Energy used today."""
+    """Energy used today; resets at midnight like a daily meter."""
 
     _attr_translation_key = "daily_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -95,7 +101,6 @@ class GmpYesterdayEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "yesterday_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -107,11 +112,10 @@ class GmpYesterdayEnergySensor(GmpHaEntity, SensorEntity):
 
 
 class GmpCurrentHourEnergySensor(GmpHaEntity, SensorEntity):
-    """Energy used in the current hour."""
+    """Energy used in the latest hour GMP has published."""
 
     _attr_translation_key = "current_hour_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -120,13 +124,6 @@ class GmpCurrentHourEnergySensor(GmpHaEntity, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.data["current_hour_kwh"]
-
-    @property
-    def last_reset(self):
-        start = self.coordinator.data["current_hour_start"]
-        if start is None:
-            return None
-        return dt_util.as_utc(start)
 
     @property
     def extra_state_attributes(self):
@@ -144,7 +141,6 @@ class GmpPreviousHourEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "previous_hour_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -153,13 +149,6 @@ class GmpPreviousHourEnergySensor(GmpHaEntity, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.data["previous_hour_kwh"]
-
-    @property
-    def last_reset(self):
-        start = self.coordinator.data["previous_hour_start"]
-        if start is None:
-            return None
-        return dt_util.as_utc(start)
 
     @property
     def extra_state_attributes(self):
@@ -207,7 +196,6 @@ class GmpCurrentMonthEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "current_month_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -223,7 +211,6 @@ class GmpPreviousMonthEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "previous_month_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -239,7 +226,6 @@ class GmpMonthToDateEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "month_to_date_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -255,7 +241,6 @@ class GmpPreviousMonthToDateEnergySensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "previous_month_to_date_energy"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -288,7 +273,6 @@ class GmpPreviousBillSensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "previous_bill"
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "USD"
 
     def __init__(self, coordinator, entry_id: str) -> None:
@@ -304,7 +288,6 @@ class GmpEstimatedBillSensor(GmpHaEntity, SensorEntity):
 
     _attr_translation_key = "estimated_bill"
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "USD"
 
     def __init__(self, coordinator, entry_id: str) -> None:

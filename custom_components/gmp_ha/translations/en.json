@@ -10,25 +10,42 @@
           "password": "Password",
           "price_per_kwh": "Price per kWh (USD)",
           "backfill_days": "Backfill days"
+        },
+        "data_description": {
+          "price_per_kwh": "Used for the cost statistic and the bill sensors. Leave at 0 to skip cost.",
+          "backfill_days": "Days of hourly history imported into the Energy dashboard statistics. Raising it later imports the older days once."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Green Mountain Power rejected the saved credentials for account {account_number}. Enter them again.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
         }
       }
     },
     "error": {
-      "invalid_auth": "Username or password is incorrect.",
+      "invalid_auth": "Sign-in failed. Check the username, password and account number.",
       "cannot_connect": "Unable to connect to Green Mountain Power.",
       "unknown": "Unexpected error"
     },
     "abort": {
-      "single_instance_allowed": "Only a single instance is allowed."
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Credentials updated."
     }
   },
   "options": {
     "step": {
-      "user": {
+      "init": {
         "title": "GMP HA options",
         "data": {
           "price_per_kwh": "Price per kWh (USD)",
           "backfill_days": "Backfill days"
+        },
+        "data_description": {
+          "price_per_kwh": "Used for the cost statistic and the bill sensors. Leave at 0 to skip cost.",
+          "backfill_days": "Days of hourly history imported into the Energy dashboard statistics. Raising it later imports the older days once."
         }
       }
     }

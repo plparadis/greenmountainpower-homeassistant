@@ -10,12 +10,12 @@
 
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS"></a>
-  <a href="https://github.com/plparadis/gmp-ha/releases"><img src="https://img.shields.io/github/v/release/plparadis/greenmountainpower-homeassistant" alt="Release"></a>
-  <a href="https://github.com/plparadis/gmp-ha/releases/latest"><img src="https://img.shields.io/github/downloads/plparadis/greenmountainpower-homeassistant/latest/total?label=latest%20downloads" alt="Release Downloads"></a>
-  <a href="https://github.com/plparadis/gmp-ha/blob/dev/LICENSE"><img src="https://img.shields.io/github/license/plparadis/greenmountainpower-homeassistant.svg" alt="License"></a>
+  <a href="https://github.com/plparadis/greenmountainpower-homeassistant/releases"><img src="https://img.shields.io/github/v/release/plparadis/greenmountainpower-homeassistant" alt="Release"></a>
+  <a href="https://github.com/plparadis/greenmountainpower-homeassistant/releases/latest"><img src="https://img.shields.io/github/downloads/plparadis/greenmountainpower-homeassistant/latest/total?label=latest%20downloads" alt="Release Downloads"></a>
+  <a href="https://github.com/plparadis/greenmountainpower-homeassistant/blob/dev/LICENSE"><img src="https://img.shields.io/github/license/plparadis/greenmountainpower-homeassistant.svg" alt="License"></a>
   <br/>
-  <a href="https://github.com/plparadis/gmp-ha/commits/main"><img src="https://img.shields.io/github/last-commit/plparadis/greenmountainpower-homeassistant" alt="Last Commit"></a>
-  <a href="https://github.com/plparadis/gmp-ha/stargazers"><img src="https://img.shields.io/github/stars/plparadis/greenmountainpower-homeassistant?style=social" alt="Stars"></a>
+  <a href="https://github.com/plparadis/greenmountainpower-homeassistant/commits/main"><img src="https://img.shields.io/github/last-commit/plparadis/greenmountainpower-homeassistant" alt="Last Commit"></a>
+  <a href="https://github.com/plparadis/greenmountainpower-homeassistant/stargazers"><img src="https://img.shields.io/github/stars/plparadis/greenmountainpower-homeassistant?style=social" alt="Stars"></a>
   <br/>
 </p>
 
@@ -48,12 +48,16 @@ This integration focuses on **simplicity and reliability**. It does **not** atte
 
 ## Features
 
-- **Grid energy total** (kWh) — cumulative electricity usage reported by GMP (hourly data)
+- **Hourly energy statistics** — GMP's hourly usage is imported as long-term statistics for the Energy dashboard, each hour at the time it was used
+- **Cost statistic** — hourly cost from your price per kWh, ready for the Energy dashboard
+- **Grid energy total** (kWh) — cumulative usage that survives restarts
 - **Daily energy usage** (kWh) — total consumption for the current day
 - **Month-to-date comparison** — current month-to-date energy with previous month-to-date and the delta
 - **Estimated bill** (USD) — cost estimate using a configurable price per kWh
 - **Automatic updates** — data is refreshed every 30 minutes by default
-- **Late-hour backfill** — hourly gaps are re-checked for the last 48 hours
+- **Late-hour backfill** — the last 48 hours are re-imported on every refresh, so late or corrected hours are picked up
+- **History import** — up to two years of hourly history imported on first setup
+- **Re-authentication** — if GMP rejects the saved password, Home Assistant asks you to sign in again
 
 ---
 
@@ -62,7 +66,7 @@ This integration focuses on **simplicity and reliability**. It does **not** atte
 - An active Green Mountain Power online account
 - Access to usage data in the GMP customer portal
 - Your **account number**, **username**, and **password**
-- Home Assistant **2023.7 or newer**
+- Home Assistant **2025.12.4 or newer**
 
 ---
 
@@ -70,7 +74,7 @@ This integration focuses on **simplicity and reliability**. It does **not** atte
 
 ### Option 1: HACS (recommended)
 
-[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=plparadis&repository=gmp-ha&category=integration)
+[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=plparadis&repository=greenmountainpower-homeassistant&category=integration)
 
 1. Click the badge above to open HACS with this repository pre-filled.
 2. Click **Download**.
@@ -94,9 +98,9 @@ Setup is fully UI-based. You will be asked for:
 - **Username** (required)
 - **Password** (required)
 - **Price per kWh** (optional, default `0.0`)
-- **Backfill days** (optional, default `30`)
+- **Backfill days** (optional, default `365`, at most `730`) — days of hourly history imported into statistics on first setup. Raising it later imports the older days once.
 
-You can change optional values later under **Integration Options** without re-entering credentials.
+You can change the price and backfill days later under **Configure** on the integration, without re-entering credentials. The integration reloads when you save.
 
 To jump straight into setup from the README, use the quick link below:
 
@@ -110,8 +114,8 @@ The integration creates the following sensors:
 
 | Sensor                                        | Description                                                        |
 | --------------------------------------------- | ------------------------------------------------------------------ |
-| `sensor.gmp_ha_grid_energy`                   | Total grid energy (kWh) from GMP hourly history                    |
-| `sensor.gmp_ha_daily_energy`                  | Energy used today (kWh)                                            |
+| `sensor.gmp_ha_grid_energy`                   | Cumulative grid energy (kWh) from the imported hourly statistics   |
+| `sensor.gmp_ha_daily_energy`                  | Energy used today (kWh); resets at midnight                        |
 | `sensor.gmp_ha_yesterday_energy`              | Energy used yesterday (kWh)                                        |
 | `sensor.gmp_ha_current_hour_energy`           | Latest hour of energy available from GMP (kWh)                     |
 | `sensor.gmp_ha_previous_hour_energy`          | Previous hour before the latest data point (kWh)                   |
@@ -127,35 +131,44 @@ The integration creates the following sensors:
 
 ### Attributes
 
-Sensors may expose attributes such as:
-
-- Account number
-- Billing period
-- Last update timestamp
-- Missing hour count and timestamps (for GMP delays)
+- Latest and previous hour sensors: `start_time` and `end_time` of the hour
+- Grid energy total: the missing hour count, the hours still missing and the window checked (only the count is kept in history)
 
 ### Hourly data availability and missing hours
 
-GMP does not publish live, minute-by-minute energy usage. Hourly usage can arrive in batches (for example, several hours appear at once later in the day). This integration checks for missing hourly values and automatically refetches the last 48 hours to backfill gaps. The `sensor.gmp_ha_grid_energy` attributes include the missing hours window and any hours still missing so you can verify whether GMP has published data yet.
+GMP does not publish live, minute-by-minute energy usage. Hourly usage can arrive in batches (for example, several hours appear at once later in the day). This integration re-imports the last 48 hours on every refresh, so hours published late are placed at the right time. The `sensor.gmp_ha_grid_energy` attributes include the missing hours window and any hours still missing so you can verify whether GMP has published data yet.
 
 ---
 
 ## Home Assistant Energy dashboard
 
-To use this integration in the **Energy** dashboard:
+The integration imports GMP's hourly usage as long-term statistics. Each hour is recorded at the time it was used, even though GMP publishes it hours later. Use these statistics in the Energy dashboard:
 
 1. Go to **Settings → Dashboards → Energy**.
-2. Under **Electricity grid consumption**.
-3. Select `sensor.gmp_ha_grid_energy`.
-4. Set the unit to **kWh** if prompted.
+2. Under **Electricity grid**, add a consumption source.
+3. Pick **GMP _account number_ energy consumption** (`gmp_ha:<account>_energy_consumption`).
+4. For costs, choose **Use an entity tracking the total costs** and pick **GMP _account number_ energy cost** (`gmp_ha:<account>_energy_cost`). The cost statistic exists only when a price per kWh is set.
 
-**What to expect:** the Energy dashboard uses the **cumulative grid energy total** reported by GMP. It may lag behind live usage, but it will catch up as GMP publishes hourly history. The latest-hour sensors represent the most recent hour reported by GMP, not necessarily the current clock hour.
+On first setup the integration imports **Backfill days** of hourly history (365 by default), so past months appear right away.
+
+**What to expect:** GMP publishes hourly data in batches, often half a day late. Recent hours fill in as GMP publishes them. The latest-hour sensors show the most recent hour reported by GMP, not the current clock hour.
+
+### Upgrading from 0.1.x
+
+Version 0.2.0 changes how energy is recorded:
+
+- **Switch the Energy dashboard** to the **GMP _account number_ energy consumption** statistic. Setups that used `sensor.gmp_ha_grid_energy` or `sensor.gmp_ha_current_hour_energy` recorded wrong totals: the grid total restarted from a lower value after each Home Assistant restart, which was counted as new usage, and the latest-hour sensor skipped hours that arrived in batches.
+- **Snapshot sensors** (yesterday, month values, bills, latest and previous hour) no longer have a state class. Home Assistant shows a repair for each one that had long-term statistics; the repair offers to delete those old statistics.
+- **`sensor.gmp_ha_grid_energy`** now follows the imported statistics and no longer drops after a restart. It jumps once to the imported total after the upgrade.
+- **Backfill days** now sets how many days of hourly history are imported into statistics.
 
 ---
 
 ## Troubleshooting
 
 ### Setup fails or credentials are rejected
+
+If GMP rejects the saved password later, **Settings → Devices & Services** shows a re-authentication prompt for GMP HA. Enter the new credentials there.
 
 - Verify credentials by logging into the GMP web portal.
 - Check for special characters in the password.
@@ -175,7 +188,7 @@ To use this integration in the **Energy** dashboard:
 
 ### Need help?
 
-- Open a [GitHub issue](https://github.com/plparadis/gmp-ha/issues) with details and logs.
+- Open a [GitHub issue](https://github.com/plparadis/greenmountainpower-homeassistant/issues) with details and logs.
 - Visit the [Home Assistant Community forum](https://community.home-assistant.io/).
 
 ---
