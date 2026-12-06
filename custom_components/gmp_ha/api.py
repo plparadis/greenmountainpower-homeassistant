@@ -107,11 +107,6 @@ class GmpClient:
                 _LOGGER.debug("GMP session expired (%s), signing in again", err)
                 await self._async_login()
 
-    async def async_get_account_status(self):
-        """Return the account status."""
-
-        return await self._async_call("get_account_status")
-
     async def async_get_usage(
         self,
         precision: gmp_api.UsagePrecision,

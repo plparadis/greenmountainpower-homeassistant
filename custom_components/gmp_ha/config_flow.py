@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 
 import requests
 import voluptuous as vol
 from greenmountainpower import exceptions as gmp_exceptions
+from greenmountainpower.api import UsagePrecision
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 from oauthlib.oauth2.rfc6749 import errors as oauth_errors
 
 from .api import GmpAuthError
@@ -49,7 +52,7 @@ def _settings_schema(values: Mapping[str, Any]) -> dict:
 async def _async_validate(
     hass, account_number: int, username: str, password: str
 ) -> dict[str, str]:
-    """Sign in and read the account status; return form errors, if any."""
+    """Sign in and read recent usage; return form errors, if any."""
 
     try:
         client = await GmpClient.create(
@@ -58,7 +61,12 @@ async def _async_validate(
             username=username,
             password=password,
         )
-        await client.async_get_account_status()
+        # The account status endpoint now returns fields that greenmountainpower
+        # 0.0.6 cannot parse, so check access with a small usage request.
+        now = dt_util.utcnow()
+        await client.async_get_usage(
+            UsagePrecision.DAILY, now - timedelta(days=2), now
+        )
     except GmpAuthError:
         return {"base": "invalid_auth"}
     except (

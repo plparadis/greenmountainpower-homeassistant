@@ -6,7 +6,7 @@ from datetime import timedelta
 # Base component constants
 NAME = "GMP HA"
 DOMAIN = "gmp_ha"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 ISSUE_URL = "https://github.com/plparadis/greenmountainpower-homeassistant/issues"
 
