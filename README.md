@@ -188,7 +188,7 @@ If GMP rejects the saved password later, **Settings → Devices & Services** sho
 
 ### Need help?
 
-- Open a [GitHub issue](https://github.com/plparadis/greenmountainpower-homeassistant/issues) with details and logs.
+- Open a [GitHub issue](https://github.com/plparadis/greenmountainpower-homeassistant/issues) with details and logs. Before posting, remove your GMP account number, email and address. Since 0.2.2 the integration leaves the account number out of its own error messages, but the names of its energy statistics contain it, so it can still show in other log lines and in screenshots.
 - Visit the [Home Assistant Community forum](https://community.home-assistant.io/).
 
 ---

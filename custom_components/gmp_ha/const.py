@@ -6,7 +6,7 @@ from datetime import timedelta
 # Base component constants
 NAME = "GMP HA"
 DOMAIN = "gmp_ha"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 ISSUE_URL = "https://github.com/plparadis/greenmountainpower-homeassistant/issues"
 
@@ -36,5 +36,7 @@ HOURLY_LOOKBACK_HOURS = 48
 HOURLY_AVAILABILITY_DELAY_HOURS = 3
 # Longest range requested from the hourly endpoint in one call.
 HOURLY_FETCH_CHUNK_DAYS = 30
+# Seconds to wait for a connection, then for each part of the answer.
+REQUEST_TIMEOUT = (10, 60)
 
 STORAGE_VERSION = 1

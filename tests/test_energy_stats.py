@@ -1,4 +1,5 @@
 """Tests for the statistics helpers; they run without Home Assistant installed."""
+import asyncio
 import importlib.util
 import pathlib
 import unittest
@@ -170,6 +171,83 @@ class SumBeforeTest(unittest.TestCase):
 
     def test_none_when_nothing_before(self):
         self.assertIsNone(energy_stats.sum_before([row(T0, total=1.0)], T0))
+
+
+class FakeRecorder:
+    """Hourly sums, read back the way Home Assistant's recorder does.
+
+    An hourly query stops at its end. A monthly one is stretched to the end of
+    its last month, and each row carries the last sum of its month.
+    """
+
+    def __init__(self, sums, time_zone=NEW_YORK):
+        self.sums = sums
+        self.time_zone = time_zone
+
+    def month_start(self, value):
+        return value.astimezone(self.time_zone).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+
+    async def load(self, begin, end, period):
+        if period == "hour":
+            return [
+                row(hour, total=total)
+                for hour, total in sorted(self.sums.items())
+                if begin <= hour < end
+            ]
+        last_month = self.month_start(end)
+        months = {}
+        for hour, total in sorted(self.sums.items()):
+            month = self.month_start(hour)
+            if begin <= hour and month <= last_month:
+                months[month] = total
+        return [row(month, total=total) for month, total in months.items()]
+
+    def anchor(self, start, loaded_from):
+        loaded = [
+            row(hour, total=total)
+            for hour, total in sorted(self.sums.items())
+            if hour >= loaded_from
+        ]
+        return asyncio.run(
+            energy_stats.async_anchor_sum(
+                loaded, start, self.month_start(start), self.load
+            )
+        )
+
+
+class AnchorSumTest(unittest.TestCase):
+    def test_uses_the_loaded_rows_first(self):
+        recorder = FakeRecorder({T0: 5.0, T0 + HOUR: 6.0, T0 + 2 * HOUR: 7.0})
+        self.assertEqual(recorder.anchor(T0 + 2 * HOUR, T0), 6.0)
+
+    def test_series_that_starts_at_start_is_new(self):
+        # A price was just added: the cost of the last two days is imported,
+        # and the next refresh starts from the same hour.
+        sums = {hour: index + 1.0 for index, hour in enumerate(hours(48))}
+        recorder = FakeRecorder(sums)
+        self.assertEqual(recorder.anchor(T0, T0 - 48 * HOUR), 0.0)
+
+    def test_gap_longer_than_the_loaded_rows(self):
+        # Usage stops for five days, then comes back in the same month.
+        before = {hour: index + 1.0 for index, hour in enumerate(hours(24))}
+        back = T0 + 144 * HOUR
+        after = {hour: 25.0 + index for index, hour in enumerate(hours(12, back))}
+        recorder = FakeRecorder({**before, **after})
+        start = back - 12 * HOUR
+        self.assertEqual(recorder.anchor(start, start - 48 * HOUR), 24.0)
+
+    def test_gap_over_the_end_of_a_month(self):
+        november = datetime(2026, 11, 20, tzinfo=UTC)
+        before = {hour: index + 1.0 for index, hour in enumerate(hours(24, november))}
+        after = {hour: 25.0 + index for index, hour in enumerate(hours(12))}
+        recorder = FakeRecorder({**before, **after})
+        start = T0 - 12 * HOUR
+        self.assertEqual(recorder.anchor(start, start - 48 * HOUR), 24.0)
+
+    def test_empty_series(self):
+        self.assertEqual(FakeRecorder({}).anchor(T0, T0), 0.0)
 
 
 class StatesByHourTest(unittest.TestCase):

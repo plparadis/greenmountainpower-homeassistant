@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
-import requests
 import voluptuous as vol
 from greenmountainpower import exceptions as gmp_exceptions
 from greenmountainpower.api import UsagePrecision
@@ -18,6 +17,7 @@ from oauthlib.oauth2.rfc6749 import errors as oauth_errors
 
 from .api import GmpAuthError
 from .api import GmpClient
+from .api import GmpConnectionError
 from .const import CONF_ACCOUNT_NUMBER
 from .const import CONF_BACKFILL_DAYS
 from .const import CONF_PASSWORD
@@ -68,7 +68,7 @@ async def _async_validate(
     except GmpAuthError:
         return {"base": "invalid_auth"}
     except (
-        requests.RequestException,
+        GmpConnectionError,
         gmp_exceptions.Error,
         oauth_errors.OAuth2Error,
     ) as err:

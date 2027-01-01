@@ -4,6 +4,8 @@ This module must not import Home Assistant so it can be unit tested on its own.
 """
 from __future__ import annotations
 
+from collections.abc import Awaitable
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 from datetime import datetime
@@ -12,6 +14,8 @@ from datetime import timezone
 from datetime import tzinfo
 
 HOUR = timedelta(hours=1)
+# Start of the search for the last sum before an hour.
+_EARLIEST = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 
 def floor_hour(value: datetime) -> datetime:
@@ -101,6 +105,31 @@ def sum_before(rows: Iterable[Mapping], start: datetime) -> float | None:
             best_start = row_start
             best_sum = row.get("sum")
     return best_sum
+
+
+async def async_anchor_sum(
+    rows: Iterable[Mapping],
+    start: datetime,
+    month_start: datetime,
+    load_rows: Callable[[datetime, datetime, str], Awaitable[Iterable[Mapping]]],
+) -> float:
+    """Return the running sum just before start, or 0 for a new series.
+
+    rows are the hourly rows already loaded around start. When none of them is
+    before start (a new series or a long gap), look through the earlier hours
+    of start's month, then the months before it. month_start is the local start
+    of that month. The recorder stretches a monthly query to the end of its
+    last month, so the row of start's own month would include hours after
+    start: only the months before it count.
+    """
+
+    anchor = sum_before(rows, start)
+    if anchor is None:
+        anchor = sum_before(await load_rows(month_start, start, "hour"), start)
+    if anchor is None:
+        months = await load_rows(_EARLIEST, month_start, "month")
+        anchor = sum_before(months, month_start)
+    return anchor or 0.0
 
 
 def states_by_hour(rows: Iterable[Mapping]) -> dict[datetime, float]:

@@ -8,14 +8,17 @@ from functools import partial
 
 import greenmountainpower.api as gmp_api
 import oauthlib.oauth2
+import requests
 import requests_oauthlib
 from greenmountainpower import exceptions as gmp_exceptions
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from oauthlib.oauth2.rfc6749 import errors as oauth_errors
+from requests.adapters import HTTPAdapter
 
 from .const import GMP_TIME_ZONE
 from .const import HOURLY_FETCH_CHUNK_DAYS
+from .const import REQUEST_TIMEOUT
 from .energy_stats import merge_chunks
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +34,19 @@ _SESSION_ERRORS = (oauth_errors.OAuth2Error, gmp_exceptions.UnauthorizedExceptio
 
 class GmpAuthError(Exception):
     """Green Mountain Power rejected the credentials."""
+
+
+class GmpConnectionError(Exception):
+    """Green Mountain Power could not be reached, or did not answer in time."""
+
+
+class _TimeoutAdapter(HTTPAdapter):
+    """Give every request a time limit; the greenmountainpower library sets none."""
+
+    def send(self, request, stream=False, timeout=None, **kwargs):
+        return super().send(
+            request, stream=stream, timeout=timeout or REQUEST_TIMEOUT, **kwargs
+        )
 
 
 @dataclass
@@ -66,8 +82,8 @@ class GmpClient:
     ) -> "GmpClient":
         """Create a client and sign in.
 
-        Raises GmpAuthError when the credentials are rejected; network errors
-        are raised unchanged.
+        Raises GmpAuthError when the credentials are rejected and
+        GmpConnectionError when GMP cannot be reached.
         """
 
         client = cls(
@@ -80,9 +96,29 @@ class GmpClient:
         await client._async_login()
         return client
 
+    def _redact(self, err: Exception) -> str:
+        """Return the error's text without the account number.
+
+        The usage address contains the account number, and these texts end up
+        in Home Assistant's log. Errors made from them are raised "from None"
+        so a traceback does not print the original.
+        """
+
+        return str(err).replace(str(self._account_number), "<account>")
+
+    async def _async_run(self, func, *args):
+        """Run a blocking library call in a thread."""
+
+        try:
+            return await self.hass.async_add_executor_job(func, *args)
+        except requests.RequestException as err:
+            raise GmpConnectionError(self._redact(err)) from None
+        except gmp_exceptions.BadRequestException as err:
+            raise gmp_exceptions.BadRequestException(self._redact(err)) from None
+
     async def _async_login(self) -> None:
         try:
-            self._api = await self.hass.async_add_executor_job(
+            self._api = await self._async_run(
                 partial(
                     _create_gmp_api,
                     self._account_number,
@@ -91,20 +127,19 @@ class GmpClient:
                 )
             )
         except _AUTH_ERRORS as err:
-            raise GmpAuthError(str(err)) from err
+            raise GmpAuthError(self._redact(err)) from None
 
     async def _async_call(self, method: str, *args):
         """Call an API method, signing in again once if the session expired."""
 
         for attempt in range(2):
             try:
-                return await self.hass.async_add_executor_job(
-                    getattr(self._api, method), *args
-                )
+                return await self._async_run(getattr(self._api, method), *args)
             except _SESSION_ERRORS as err:
+                reason = self._redact(err)
                 if attempt:
-                    raise GmpAuthError(str(err)) from err
-                _LOGGER.debug("GMP session expired (%s), signing in again", err)
+                    raise GmpAuthError(reason) from None
+                _LOGGER.debug("GMP session expired (%s), signing in again", reason)
                 await self._async_login()
 
     async def async_get_usage(
@@ -172,6 +207,7 @@ def _create_gmp_api(
         auto_refresh_url=_TOKEN_URL,
         token_updater=token_updater,
     )
+    api.session.mount("https://", _TimeoutAdapter())
     api.session.fetch_token(
         token_url=_TOKEN_URL,
         username=username,

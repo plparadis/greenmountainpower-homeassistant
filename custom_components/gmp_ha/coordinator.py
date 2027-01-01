@@ -5,7 +5,6 @@ import logging
 from datetime import date
 from datetime import datetime
 from datetime import timedelta
-from datetime import timezone
 
 from greenmountainpower.api import UsagePrecision
 from homeassistant.components.recorder import get_instance
@@ -39,18 +38,16 @@ from .const import HOURLY_LOOKBACK_HOURS
 from .const import NAME
 from .const import SCAN_INTERVAL
 from .const import STORAGE_VERSION
+from .energy_stats import async_anchor_sum
 from .energy_stats import build_rows
 from .energy_stats import cost_by_hour
 from .energy_stats import find_missing_hours
 from .energy_stats import floor_hour
 from .energy_stats import merge_window
 from .energy_stats import states_by_hour
-from .energy_stats import sum_before
 
 _LOGGER = logging.getLogger(__name__)
 
-# Start of the "find the last sum before this hour" fallback query.
-_EARLIEST = datetime(2000, 1, 1, tzinfo=timezone.utc)
 _DAILY_MONTHLY_DAYS = 62
 _ONE_HOUR = timedelta(hours=1)
 
@@ -193,22 +190,23 @@ class GmpHaCoordinator(DataUpdateCoordinator[dict]):
     ) -> float:
         """Return the sum of the last row before start, or 0 for a new series."""
 
-        anchor = sum_before(rows, start)
-        if anchor is None:
-            # Only reached for a new series or after a long gap: monthly rows
-            # carry the last hourly sum of each month, so this stays small.
-            older = await get_instance(self.hass).async_add_executor_job(
+        async def load_rows(begin: datetime, end: datetime, period: str) -> list:
+            found = await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period,
                 self.hass,
-                _EARLIEST,
-                start,
+                begin,
+                end,
                 {statistic_id},
-                "month",
+                period,
                 None,
                 {"sum"},
             )
-            anchor = sum_before(older.get(statistic_id, []), start)
-        return anchor or 0.0
+            return found.get(statistic_id, [])
+
+        month_start = dt_util.as_local(start).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        return await async_anchor_sum(rows, start, month_start, load_rows)
 
     async def _async_import_statistics(self, start: datetime) -> float | None:
         """Re-import every hour from start and return the latest total kWh."""
